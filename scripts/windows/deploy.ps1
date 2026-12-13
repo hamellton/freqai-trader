@@ -5,6 +5,16 @@ param([string]$Root = 'C:\freqai-trader', [string]$Incoming = 'C:\freqai-trader-
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 
+# Over ssh there is no Windows credential vault, so Docker's "desktop" credential helper fails even for
+# public images. Use a separate Docker config without a credential store, talking to Docker Desktop's engine.
+function Use-SshDockerConfig([string]$Root) {
+    $cfgDir = Join-Path $Root '.docker-ssh'
+    New-Item -ItemType Directory -Force $cfgDir | Out-Null
+    [IO.File]::WriteAllText((Join-Path $cfgDir 'config.json'), '{"auths":{}}', (New-Object Text.UTF8Encoding $false))
+    $env:DOCKER_CONFIG = $cfgDir
+    $env:DOCKER_HOST = 'npipe:////./pipe/dockerDesktopLinuxEngine'
+}
+
 function Test-Docker { docker info *> $null; return ($LASTEXITCODE -eq 0) }
 
 # --- 1. Host setup (only while Docker/WSL is stopped, so nothing running is affected) ---
@@ -56,6 +66,7 @@ Remove-Item -Force (Join-Path $Incoming 'release.tar')
 
 # --- 4. Build and start ---
 Set-Location $Root
+Use-SshDockerConfig $Root
 docker compose --env-file .env up -d --build --remove-orphans 2>&1 | Select-Object -Last 12
 if ($LASTEXITCODE -ne 0) { Write-Output 'ERROR: docker compose up failed'; exit 1 }
 docker compose --env-file .env ps --format 'table {{.Service}}\t{{.State}}\t{{.Status}}'
