@@ -17,11 +17,12 @@ if (-not (Test-Docker)) {
     }
     $settings = Join-Path $env:APPDATA 'Docker\settings-store.json'
     if (Test-Path $settings) {
-        $json = Get-Content $settings -Raw | ConvertFrom-Json
-        if (-not $json.AutoStart) {
+        $raw = [IO.File]::ReadAllText($settings)
+        if ($raw -match '"AutoStart":\s*false') {
             Copy-Item $settings "$settings.prev-freqai" -Force
-            $json.AutoStart = $true
-            $json | ConvertTo-Json -Depth 10 | Set-Content -Encoding UTF8 $settings
+            # Change only this value and write WITHOUT a BOM: Docker Desktop cannot parse a UTF-8 BOM.
+            $raw = $raw -replace '"AutoStart":\s*false', '"AutoStart": true'
+            [IO.File]::WriteAllText($settings, $raw, (New-Object Text.UTF8Encoding $false))
             Write-Output 'Docker Desktop: AutoStart enabled (starts after Windows login)'
         }
     }
