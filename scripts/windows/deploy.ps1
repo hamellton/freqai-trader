@@ -5,13 +5,18 @@ param([string]$Root = 'C:\freqai-trader', [string]$Incoming = 'C:\freqai-trader-
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 
-# Over ssh there is no Windows credential vault, so Docker's "desktop" credential helper fails even for
-# public images. Use a separate Docker config without a credential store, talking to Docker Desktop's engine.
+# Over ssh there is no Windows credential vault, and Docker's credential helpers fail even for public
+# images ("A specified logon session does not exist"). Docker CLI also auto-detects those helpers when
+# config.json names none, so we point it at our own helper that always answers "no credentials".
 function Use-SshDockerConfig([string]$Root) {
     $cfgDir = Join-Path $Root '.docker-ssh'
     New-Item -ItemType Directory -Force $cfgDir | Out-Null
-    [IO.File]::WriteAllText((Join-Path $cfgDir 'config.json'), '{"auths":{}}', (New-Object Text.UTF8Encoding $false))
+    $utf8 = New-Object Text.UTF8Encoding $false
+    $helper = "@echo off`r`nif `"%1`"==`"get`" (`r`n  echo credentials not found in native keychain`r`n  exit /b 1`r`n)`r`nif `"%1`"==`"list`" (`r`n  echo {}`r`n  exit /b 0`r`n)`r`nexit /b 0`r`n"
+    [IO.File]::WriteAllText((Join-Path $cfgDir 'docker-credential-anon.cmd'), $helper, $utf8)
+    [IO.File]::WriteAllText((Join-Path $cfgDir 'config.json'), '{"auths":{},"credsStore":"anon"}', $utf8)
     $env:DOCKER_CONFIG = $cfgDir
+    $env:PATH = "$cfgDir;$env:PATH"
     $env:DOCKER_HOST = 'npipe:////./pipe/dockerDesktopLinuxEngine'
 }
 
