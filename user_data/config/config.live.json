@@ -1,0 +1,18 @@
+{
+    "$schema": "https://schema.freqtrade.io/schema.json",
+    "bot_name": "LIVE",
+    "dry_run": false,
+    "max_open_trades": 3,
+    "tradable_balance_ratio": 0.9,
+    "order_types": {
+        "entry": "limit",
+        "exit": "limit",
+        "emergency_exit": "market",
+        "force_entry": "market",
+        "force_exit": "market",
+        "stoploss": "market",
+        "stoploss_on_exchange": true,
+        "stoploss_on_exchange_interval": 60
+    },
+    "initial_state": "stopped"
+}

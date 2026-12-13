@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: control
+  datasource:
+    url: ${CONTROL_DB_URL:jdbc:postgresql://localhost:5432/control}
+    username: ${CONTROL_DB_USER:control}
+    password: ${CONTROL_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 5
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  security:
+    user:
+      name: ${CONTROL_USERNAME:admin}
+      password: ${CONTROL_PASSWORD:}
+
+server:
+  port: 8090
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+trader:
+  snapshot-interval-ms: 60000
+  http-timeout: 10s
+  bots:
+    - id: ml
+      base-url: ${BOT_ML_URL:http://bot-ml:8080}
+      username: ${FT_API_USERNAME:}
+      password: ${FT_API_PASSWORD:}
+    - id: baseline
+      base-url: ${BOT_BASELINE_URL:http://bot-baseline:8080}
+      username: ${FT_API_USERNAME:}
+      password: ${FT_API_PASSWORD:}

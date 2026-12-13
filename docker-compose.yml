@@ -1,0 +1,175 @@
+# freqai-trader: Freqtrade bots (dry-run) + PostgreSQL + Java control service.
+# Same file on the Mac and on the Windows host; per-machine values come from .env.
+# All ports are bound to 127.0.0.1 only. Remote access goes through an SSH tunnel.
+name: freqai-trader
+
+x-freqtrade: &freqtrade
+  build:
+    context: docker/freqtrade
+    args:
+      FREQTRADE_TAG: ${FREQTRADE_TAG:-2026.11_freqai}
+  image: freqai-trader/freqtrade:${FREQTRADE_TAG:-2026.11_freqai}
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+  volumes:
+    - ./user_data:/freqtrade/user_data
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/v1/ping"]
+    interval: 60s
+    timeout: 10s
+    retries: 5
+    start_period: 120s
+  labels:
+    autoheal: "true"
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-freqtrade-env: &freqtrade-env
+  TZ: UTC
+  FREQTRADE__API_SERVER__USERNAME: ${FT_API_USERNAME:?set FT_API_USERNAME in .env}
+  FREQTRADE__API_SERVER__PASSWORD: ${FT_API_PASSWORD:?set FT_API_PASSWORD in .env}
+  FREQTRADE__API_SERVER__JWT_SECRET_KEY: ${FT_JWT_SECRET:?set FT_JWT_SECRET in .env}
+  FREQTRADE__API_SERVER__WS_TOKEN: ${FT_WS_TOKEN:?set FT_WS_TOKEN in .env}
+  FREQTRADE__TELEGRAM__CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      TZ: UTC
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD in .env}
+      FT_ML_DB_PASSWORD: ${FT_ML_DB_PASSWORD:?set FT_ML_DB_PASSWORD in .env}
+      FT_BASELINE_DB_PASSWORD: ${FT_BASELINE_DB_PASSWORD:?set FT_BASELINE_DB_PASSWORD in .env}
+      FT_LIVE_DB_PASSWORD: ${FT_LIVE_DB_PASSWORD:?set FT_LIVE_DB_PASSWORD in .env}
+      CONTROL_DB_PASSWORD: ${CONTROL_DB_PASSWORD:?set CONTROL_DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-15432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 768m
+    labels:
+      autoheal: "true"
+    logging: *logging
+
+  bot-ml:
+    <<: *freqtrade
+    container_name: ft-bot-ml
+    environment:
+      <<: *freqtrade-env
+      FREQTRADE__DB_URL: postgresql+psycopg://ft_ml:${FT_ML_DB_PASSWORD}@postgres:5432/ft_ml
+      FREQTRADE__TELEGRAM__ENABLED: ${TELEGRAM_ENABLED:-false}
+      FREQTRADE__TELEGRAM__TOKEN: ${TELEGRAM_TOKEN_ML:-}
+    command: >
+      trade
+      --logfile /freqtrade/user_data/logs/bot-ml.log
+      --config /freqtrade/user_data/config/config.base.json
+      --config /freqtrade/user_data/config/config.bot-ml.json
+      --strategy FreqaiLgbmV1
+      --freqaimodel LightGBMRegressor
+    ports:
+      - "127.0.0.1:${BOT_ML_PORT:-8080}:8080"
+    mem_limit: ${BOT_ML_MEM_LIMIT:-4g}
+
+  bot-baseline:
+    <<: *freqtrade
+    container_name: ft-bot-baseline
+    environment:
+      <<: *freqtrade-env
+      FREQTRADE__DB_URL: postgresql+psycopg://ft_baseline:${FT_BASELINE_DB_PASSWORD}@postgres:5432/ft_baseline
+      FREQTRADE__TELEGRAM__ENABLED: ${TELEGRAM_ENABLED:-false}
+      FREQTRADE__TELEGRAM__TOKEN: ${TELEGRAM_TOKEN_BASELINE:-}
+    command: >
+      trade
+      --logfile /freqtrade/user_data/logs/bot-baseline.log
+      --config /freqtrade/user_data/config/config.base.json
+      --config /freqtrade/user_data/config/config.bot-baseline.json
+      --strategy TrendEmaAdx
+    ports:
+      - "127.0.0.1:${BOT_BASELINE_PORT:-8081}:8080"
+    mem_limit: 1g
+
+  # REAL MONEY. Not started by `docker compose up`: only with `--profile live`, and even then
+  # the container refuses to run unless LIVE_TRADING_ENABLED=true in .env (set by scripts/live-enable.sh
+  # after an explicit confirmation). API keys must have NO withdrawal rights.
+  bot-live:
+    <<: *freqtrade
+    container_name: ft-bot-live
+    profiles: ["live"]
+    restart: "no"
+    environment:
+      <<: *freqtrade-env
+      LIVE_TRADING_ENABLED: ${LIVE_TRADING_ENABLED:-false}
+      FREQTRADE__DB_URL: postgresql+psycopg://ft_live:${FT_LIVE_DB_PASSWORD}@postgres:5432/ft_live
+      FREQTRADE__EXCHANGE__KEY: ${LIVE_EXCHANGE_KEY:-}
+      FREQTRADE__EXCHANGE__SECRET: ${LIVE_EXCHANGE_SECRET:-}
+      FREQTRADE__TELEGRAM__ENABLED: ${TELEGRAM_ENABLED:-false}
+      FREQTRADE__TELEGRAM__TOKEN: ${TELEGRAM_TOKEN_LIVE:-}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ "$$LIVE_TRADING_ENABLED" != "true" ]; then
+          echo "REFUSED: live trading is disabled (LIVE_TRADING_ENABLED != true)."; exit 1
+        fi
+        exec freqtrade trade \
+          --logfile /freqtrade/user_data/logs/bot-live.log \
+          --config /freqtrade/user_data/config/config.base.json \
+          --config /freqtrade/user_data/config/config.live.json \
+          --strategy "$${LIVE_STRATEGY:?LIVE_STRATEGY not set}"
+    ports:
+      - "127.0.0.1:${BOT_LIVE_PORT:-8082}:8080"
+    mem_limit: 2g
+
+  control:
+    build: control
+    image: freqai-trader/control:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      TZ: UTC
+      CONTROL_DB_URL: jdbc:postgresql://postgres:5432/control
+      CONTROL_DB_USER: control
+      CONTROL_DB_PASSWORD: ${CONTROL_DB_PASSWORD}
+      CONTROL_USERNAME: ${CONTROL_USERNAME:-admin}
+      CONTROL_PASSWORD: ${CONTROL_PASSWORD:?set CONTROL_PASSWORD in .env}
+      FT_API_USERNAME: ${FT_API_USERNAME}
+      FT_API_PASSWORD: ${FT_API_PASSWORD}
+      BOT_ML_URL: http://bot-ml:8080
+      BOT_BASELINE_URL: http://bot-baseline:8080
+    ports:
+      - "127.0.0.1:${CONTROL_PORT:-8090}:8090"
+    mem_limit: 768m
+    labels:
+      autoheal: "true"
+    logging: *logging
+
+  # Restarts any container labelled autoheal=true whose healthcheck reports unhealthy
+  # (Docker's own restart policy only covers crashes, not hangs).
+  autoheal:
+    image: willfarrell/autoheal:1.2.0
+    restart: unless-stopped
+    environment:
+      AUTOHEAL_CONTAINER_LABEL: autoheal
+      AUTOHEAL_INTERVAL: 30
+      AUTOHEAL_START_PERIOD: 300
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    mem_limit: 64m
+    logging: *logging
+
+volumes:
+  pgdata:

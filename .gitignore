@@ -1,0 +1,25 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Runtime data (backed up separately, never committed)
+user_data/data/
+user_data/models/
+user_data/logs/
+user_data/db/
+user_data/backtest_results/
+user_data/hyperopt_results/
+user_data/plot/
+user_data/*.sqlite*
+backups/
+*.sqlite
+*.sqlite-*
+
+# Build / IDE
+.DS_Store
+.idea/
+.vscode/
+*.iml
+__pycache__/
+*.pyc

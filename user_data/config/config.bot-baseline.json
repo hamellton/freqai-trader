@@ -1,0 +1,6 @@
+{
+    "$schema": "https://schema.freqtrade.io/schema.json",
+    "bot_name": "baseline-dryrun",
+    "dry_run": true,
+    "dry_run_wallet": 1000
+}
