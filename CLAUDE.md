@@ -21,8 +21,13 @@ Automated crypto trading system. Owner speaks Russian; answer in Russian, plain 
 - **Windows laptop** (`ssh orbit-win`, PowerShell, Docker Desktop + WSL2): 24/7 dry-run. Mirror only: deploy with `scripts/deploy-win.sh` (ships `git archive HEAD` + `.env.windows`), fetch runtime data back with `scripts/pull-from-win.sh`. That laptop also runs the owner's other production programs (Java, `C:\orbit`): never stop them, never reboot Windows without asking.
 - **Oracle Cloud** ARM VPS: later.
 
+## Git
+- Remote: `git@github-hamellton:hamellton/freqai-trader.git` (ssh alias `github-hamellton`, owner's key).
+- **`dev` is the working branch** (decided 2026-12-13): commit and push stage work to `dev`. `main` only gets merges from `dev` when the owner asks.
+- Windows deploys ship whatever commit is checked out (`git archive HEAD`), normally `dev`.
+
 ## Workflow per stage
-Verify (scripts/test.sh + live checks) → update docs (PROGRESS.md always) → commit + push (pre-approved for this repo) → explain in plain Russian, with results and problems → propose the next stage.
+Verify (scripts/test.sh + live checks) → update docs (PROGRESS.md always) → commit + push to `dev` (pre-approved for this repo) → explain in plain Russian, with results and problems → propose the next stage.
 Commit style: English, imperative, one summary line, no AI/Claude mentions, no trailers.
 
 ## Useful commands
