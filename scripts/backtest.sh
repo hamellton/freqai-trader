@@ -28,20 +28,23 @@ if [ -n "${VARIANT:-}" ]; then
 fi
 [ "${SKIP_DOWNLOAD:-0}" = 1 ] || "$ROOT/scripts/download-data.sh" >/dev/null
 
+# Own results folder per run, so parallel runs never read each other's "last result".
+rundir="user_data/backtest_results/$(date -u +%Y%m%dT%H%M%SZ)-$strategy-${VARIANT:-default}-$period-$$"
+mkdir -p "$rundir"
 echo "== $strategy ${VARIANT:+[$VARIANT] }| $period ($timerange) | fee $FEE | detail $DETAIL | protections on"
 compose run --rm --no-deps --entrypoint freqtrade bot-baseline backtesting \
   "${configs[@]}" --strategy "$strategy" --timerange "$timerange" \
   --fee "$FEE" --timeframe-detail "$DETAIL" --enable-protections \
-  --breakdown month --cache none --export trades --notes "${NOTES:-$period}" "$@" \
+  --breakdown month --cache none --export trades --backtest-directory "/freqtrade/$rundir" --notes "${NOTES:-$period}" "$@" \
   2>&1 | grep -vE "environment_vars|Key parts| INFO - " | sed -n '/BACKTESTING REPORT/,$p'
 
 # --- append to the registry ---
-latest="$(jq -r .latest_backtest user_data/backtest_results/.last_result.json)"
-json="$(unzip -p "user_data/backtest_results/$latest" "${latest%.zip}.json")"
+latest="$(jq -r .latest_backtest "$rundir/.last_result.json")"
+json="$(unzip -p "$rundir/$latest" "${latest%.zip}.json")"
 commit="$(git rev-parse --short HEAD)$([ -z "$(git status --porcelain -- user_data/strategies user_data/config)" ] || echo -dirty)"
 mkdir -p experiments
 jq -c --arg s "$strategy" --arg p "$period" --arg tr "$timerange" --arg c "$commit" \
-      --arg v "${VARIANT:-}" --arg n "${NOTES:-}" --arg f "$latest" --arg fee "$FEE" --arg d "$DETAIL" --arg ft "${FREQTRADE_TAG:-$(envval FREQTRADE_TAG)}" '
+      --arg v "${VARIANT:-}" --arg n "${NOTES:-}" --arg f "${rundir#user_data/backtest_results/}/$latest" --arg fee "$FEE" --arg d "$DETAIL" --arg ft "${FREQTRADE_TAG:-$(envval FREQTRADE_TAG)}" '
   .strategy[$s] as $r | ($r.wallet_stats // {}) as $w | def r2: if . == null then null else . * 100 | round / 100 end; {
     run_at: (now | todate), strategy: $s, period: $p, timerange: $tr, commit: $c, freqtrade: $ft,
     fee: ($fee|tonumber), timeframe_detail: $d, protections: true,
