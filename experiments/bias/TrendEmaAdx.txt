@@ -1,0 +1,12 @@
+# Bias checks for TrendEmaAdx, timerange 20240301-20241201, 2026-12-13, commit 01951cc
+
+## lookahead-analysis
+┃       filename ┃    strategy ┃ has_bias ┃ total_signals ┃ biased_entry_signals ┃ biased_exit_signals ┃ biased_indicators ┃
+│ TrendEmaAdx.py │ TrendEmaAdx │       No │            30 │                    0 │                   0 │                   │
+
+## recursive-analysis (startup candles 400 vs 820 vs 1600)
+┃ Indicators ┃     400 ┃ 820 (from strategy) ┃   1600 ┃
+│  ema200_4h │ -0.042% │              0.004% │ 0.000% │
+│     ema_50 │ -0.000% │             -0.000% │      - │
+│        adx │  0.000% │                   - │      - │
+│   ema_slow │ -0.000% │             -0.000% │      - │

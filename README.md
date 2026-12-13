@@ -43,6 +43,8 @@ Java-сервис отдаёт историю состояния ботов: `cu
 | `scripts/update.sh` | бэкап, пересборка, перезапуск |
 | `scripts/download-data.sh [YYYYMMDD]` | скачать или докачать историю свечей с Binance (по умолчанию с 2023-12-01) |
 | `scripts/check-data.sh [YYYY-MM-DD]` | проверить полноту данных: пропуски, начало, свежесть |
+| `scripts/backtest.sh <Strategy> <insample\|oos>` | честный бэктест (комиссии, 5m, защиты) с записью в `experiments/registry.jsonl` |
+| `scripts/check-bias.sh <Strategy>` | проверка на подглядывание в будущее → `experiments/bias/` |
 | `scripts/test.sh` | все автоматические проверки (Java-тесты, compose, загрузка стратегий) |
 | `scripts/deploy-win.sh` | выложить закоммиченную версию на Windows-хост и перезапустить |
 | `scripts/pull-from-win.sh` | забрать с Windows бэкап БД, модели и логи на Mac |
