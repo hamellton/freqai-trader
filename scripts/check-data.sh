@@ -2,9 +2,9 @@
 # Data completeness check. For every pair/timeframe: expected candles = (last - first) / timeframe + 1.
 # Freqtrade de-duplicates candles on save, so count == expected means no gaps and no duplicates.
 # Also fails if data starts later than <start> or ends more than 2 candles (plus a day for 1d) ago.
-# Usage: scripts/check-data.sh [start YYYY-MM-DD]   (default 2023-12-01). Exit code 1 on any problem.
+# Usage: scripts/check-data.sh [start YYYY-MM-DD]   (default 2023-11-01). Exit code 1 on any problem.
 source "$(dirname "$0")/_lib.sh"; need_env
-want_start="${1:-2023-12-01} 00:00:00"
+want_start="${1:-2023-11-01} 00:00:00"
 epoch() { date -j -u -f "%Y-%m-%d %H:%M:%S" "$1" +%s 2>/dev/null || date -u -d "$1" +%s; }
 tf_sec() { case "$1" in 5m) echo 300;; 15m) echo 900;; 1h) echo 3600;; 4h) echo 14400;; 1d) echo 86400;; *) echo 0;; esac; }
 now=$(date -u +%s); ws=$(epoch "$want_start"); bad=0; rows=0

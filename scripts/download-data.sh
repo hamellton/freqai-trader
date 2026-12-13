@@ -4,9 +4,9 @@
 #   1) --prepend: extend files that start later than <start> backwards (e.g. files FreqAI created
 #      with only ~90 days; without this pass Freqtrade would only append new candles to them);
 #   2) normal: append candles newer than the last stored one.
-# Usage: scripts/download-data.sh [start YYYYMMDD]   (default 20231201 = ~3 years)
+# Usage: scripts/download-data.sh [start YYYYMMDD]   (default 20231101: 3 years + FreqAI training warm-up)
 source "$(dirname "$0")/_lib.sh"; need_env
-start="${1:-20231201}"
+start="${1:-20231101}"
 dl() {
   compose run --rm --no-deps --entrypoint freqtrade bot-baseline download-data \
     --config /freqtrade/user_data/config/config.base.json \

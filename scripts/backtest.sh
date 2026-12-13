@@ -7,7 +7,7 @@
 #            oos       2025-09-01 .. 2026-05-31
 #            holdout   2026-06-01 .. now          (refused unless HOLDOUT_OK=yes: final candidate only, once)
 #            YYYYMMDD-YYYYMMDD                    (custom, marked as such)
-# Env: SKIP_DOWNLOAD=1 to skip the data update; NOTES="..." free text stored with the run.
+# Env: VARIANT=<backtest-ml config> for FreqAI strategies; SKIP_DOWNLOAD=1 to skip the data update; NOTES="..." free text stored with the run.
 source "$(dirname "$0")/_lib.sh"; need_env
 strategy="${1:?strategy}"; period="${2:?period}"; shift 2
 case "$period" in
@@ -21,9 +21,14 @@ esac
 FEE=0.0015; DETAIL=5m
 configs=(--config /freqtrade/user_data/config/config.base.json)
 [ "$strategy" = BuyAndHold ] && configs+=(--config /freqtrade/user_data/config/config.backtest-bh.json)
+# FreqAI strategies: VARIANT=<name> adds user_data/config/backtest-ml/<name>.json (model + features + identifier).
+if [ -n "${VARIANT:-}" ]; then
+  [ -f "user_data/config/backtest-ml/$VARIANT.json" ] || { echo "No variant config $VARIANT"; exit 1; }
+  configs+=(--config "/freqtrade/user_data/config/backtest-ml/$VARIANT.json")
+fi
 [ "${SKIP_DOWNLOAD:-0}" = 1 ] || "$ROOT/scripts/download-data.sh" >/dev/null
 
-echo "== $strategy | $period ($timerange) | fee $FEE | detail $DETAIL | protections on"
+echo "== $strategy ${VARIANT:+[$VARIANT] }| $period ($timerange) | fee $FEE | detail $DETAIL | protections on"
 compose run --rm --no-deps --entrypoint freqtrade bot-baseline backtesting \
   "${configs[@]}" --strategy "$strategy" --timerange "$timerange" \
   --fee "$FEE" --timeframe-detail "$DETAIL" --enable-protections \
@@ -36,7 +41,7 @@ json="$(unzip -p "user_data/backtest_results/$latest" "${latest%.zip}.json")"
 commit="$(git rev-parse --short HEAD)$([ -z "$(git status --porcelain -- user_data/strategies user_data/config)" ] || echo -dirty)"
 mkdir -p experiments
 jq -c --arg s "$strategy" --arg p "$period" --arg tr "$timerange" --arg c "$commit" \
-      --arg n "${NOTES:-}" --arg f "$latest" --arg fee "$FEE" --arg d "$DETAIL" --arg ft "${FREQTRADE_TAG:-$(envval FREQTRADE_TAG)}" '
+      --arg v "${VARIANT:-}" --arg n "${NOTES:-}" --arg f "$latest" --arg fee "$FEE" --arg d "$DETAIL" --arg ft "${FREQTRADE_TAG:-$(envval FREQTRADE_TAG)}" '
   .strategy[$s] as $r | ($r.wallet_stats // {}) as $w | def r2: if . == null then null else . * 100 | round / 100 end; {
     run_at: (now | todate), strategy: $s, period: $p, timerange: $tr, commit: $c, freqtrade: $ft,
     fee: ($fee|tonumber), timeframe_detail: $d, protections: true,
@@ -51,6 +56,6 @@ jq -c --arg s "$strategy" --arg p "$period" --arg tr "$timerange" --arg c "$comm
     sortino_trades: ($r.sortino | r2), profit_factor: ($r.profit_factor | r2),
     winrate_pct: (($r.winrate // 0) * 100 | . * 10 | round / 10), avg_hold: $r.holding_avg,
     market_change_pct: (($r.market_change // 0) * 100 | r2),
-    notes: $n, result_file: $f
+    variant: $v, notes: $n, result_file: $f
   }' <<<"$json" >> experiments/registry.jsonl
-tail -1 experiments/registry.jsonl | jq -r '"registry: \(.strategy) \(.period): profit \(.profit_pct)% | maxDD \(.max_dd_pct)% | trades \(.trades) | winrate \(.winrate_pct)% | sortino \(.sortino) | calmar \(.calmar) | market \(.market_change_pct)%"'
+tail -1 experiments/registry.jsonl | jq -r '"registry: \(.strategy) \(.variant) \(.period): profit \(.profit_pct)% | maxDD \(.max_dd_pct)% | trades \(.trades) | winrate \(.winrate_pct)% | sortino \(.sortino) | calmar \(.calmar) | market \(.market_change_pct)%"'
