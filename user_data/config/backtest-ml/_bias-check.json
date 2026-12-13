@@ -1,0 +1,6 @@
+{
+    "_comment": "Overlay for scripts/check-bias.sh: the analysis purges its model folder, so it must never share an identifier with a backtest or a bot.",
+    "freqai": {
+        "identifier": "bias-check"
+    }
+}

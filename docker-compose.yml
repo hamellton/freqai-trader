@@ -132,6 +132,23 @@ services:
       - "127.0.0.1:${BOT_LIVE_PORT:-8082}:8080"
     mem_limit: 2g
 
+  # One-off tools (backtests, data download, bias checks): `docker compose run --rm backtester <freqtrade args>`.
+  # Never started by `up`. Own limits: FreqAI backtests train hundreds of models and need more memory
+  # than a dry-run bot; the CPU cap keeps the host (a laptop) from running flat out.
+  backtester:
+    <<: *freqtrade
+    profiles: ["tools"]
+    restart: "no"
+    entrypoint: ["freqtrade"]
+    healthcheck:
+      disable: true
+    labels:
+      autoheal: "false"
+    environment:
+      <<: *freqtrade-env
+    mem_limit: ${BACKTEST_MEM_LIMIT:-3g}
+    cpus: ${BACKTEST_CPUS:-6}
+
   control:
     build: control
     image: freqai-trader/control:latest

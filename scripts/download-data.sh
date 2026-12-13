@@ -8,7 +8,7 @@
 source "$(dirname "$0")/_lib.sh"; need_env
 start="${1:-20231101}"
 dl() {
-  compose run --rm --no-deps --entrypoint freqtrade bot-baseline download-data \
+  compose run --rm --no-deps backtester download-data \
     --config /freqtrade/user_data/config/config.base.json \
     --timerange "${start}-" --timeframes 5m 1h 4h 1d --data-format-ohlcv feather "$@" \
     2>&1 | grep -vE "environment_vars|Key parts" | grep -E "Downloaded data|ERROR|WARNING" || true

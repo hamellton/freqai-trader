@@ -8,7 +8,7 @@ envf=.env
 echo "Java tests: OK"
 docker compose --env-file "$envf" --profile live config -q
 echo "Compose file: OK"
-docker compose --env-file "$envf" run --rm --no-deps --entrypoint freqtrade bot-baseline \
+docker compose --env-file "$envf" run --rm --no-deps backtester \
   list-strategies --userdir /freqtrade/user_data --config /freqtrade/user_data/config/config.base.json -1 \
   | tee /dev/stderr | grep -q '^FreqaiLgbmV1$'
 echo "Strategies load: OK"

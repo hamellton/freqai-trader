@@ -18,7 +18,7 @@ while IFS='|' read -r pair tf from to count; do
   [ "$tf" = 1d ] && [ "$lag" -gt 2 ] && status="STALE ($to)"
   [ "$status" = OK ] || bad=$((bad+1))
   printf "%-10s %-3s %s .. %s %7s/%-7s %s\n" "$pair" "$tf" "$from" "$to" "$count" "$expected" "$status"
-done < <(compose run --rm --no-deps --entrypoint freqtrade bot-baseline list-data \
+done < <(compose run --rm --no-deps backtester list-data \
           --config /freqtrade/user_data/config/config.base.json --show-timerange 2>/dev/null \
         | grep '│' | grep '/' | awk -F'│' '{gsub(/^ +| +$/,"",$2); gsub(/^ +| +$/,"",$3); gsub(/^ +| +$/,"",$5);
             gsub(/^ +| +$/,"",$6); gsub(/^ +| +$/,"",$7); print $2"|"$3"|"$5"|"$6"|"$7}')

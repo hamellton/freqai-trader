@@ -32,7 +32,7 @@ fi
 rundir="user_data/backtest_results/$(date -u +%Y%m%dT%H%M%SZ)-$strategy-${VARIANT:-default}-$period-$$"
 mkdir -p "$rundir"
 echo "== $strategy ${VARIANT:+[$VARIANT] }| $period ($timerange) | fee $FEE | detail $DETAIL | protections on"
-compose run --rm --no-deps --entrypoint freqtrade bot-baseline backtesting \
+compose run --rm --no-deps backtester backtesting \
   "${configs[@]}" --strategy "$strategy" --timerange "$timerange" \
   --fee "$FEE" --timeframe-detail "$DETAIL" --enable-protections \
   --breakdown month --cache none --export trades --backtest-directory "/freqtrade/$rundir" --notes "${NOTES:-$period}" "$@" \
