@@ -41,6 +41,8 @@ Java-сервис отдаёт историю состояния ботов: `cu
 | `scripts/logs.sh [сервис]` | логи, например `scripts/logs.sh bot-ml` |
 | `scripts/backup.sh` | `pg_dump` всех БД плюс конфиги и модели в `backups/` (хранятся последние 14) |
 | `scripts/update.sh` | бэкап, пересборка, перезапуск |
+| `scripts/download-data.sh [YYYYMMDD]` | скачать или докачать историю свечей с Binance (по умолчанию с 2023-12-01) |
+| `scripts/check-data.sh [YYYY-MM-DD]` | проверить полноту данных: пропуски, начало, свежесть |
 | `scripts/test.sh` | все автоматические проверки (Java-тесты, compose, загрузка стратегий) |
 | `scripts/deploy-win.sh` | выложить закоммиченную версию на Windows-хост и перезапустить |
 | `scripts/pull-from-win.sh` | забрать с Windows бэкап БД, модели и логи на Mac |
