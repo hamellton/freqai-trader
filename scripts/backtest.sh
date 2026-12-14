@@ -24,6 +24,7 @@ esac
 FEE=0.0015; DETAIL="${DETAIL-5m}"   # DETAIL= (empty) for 5m strategies: no 1m data, so no intra-candle detail
 configs=(--config /freqtrade/user_data/config/config.base.json)
 [ "${MARKET:-spot}" = futures ] && configs+=(--config /freqtrade/user_data/config/config.futures.json)
+[[ "$strategy" == NostalgiaForInfinity* ]] && configs+=(--config /freqtrade/user_data/config/config.nfi.json)
 [ "$strategy" = BuyAndHold ] && configs+=(--config /freqtrade/user_data/config/config.backtest-bh.json)
 # FreqAI strategies: VARIANT=<name> adds user_data/config/backtest-ml/<name>.json (model + features + identifier).
 if [ -n "${VARIANT:-}" ]; then

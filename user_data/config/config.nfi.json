@@ -1,0 +1,12 @@
+{
+  "_comment": "Overlay for NostalgiaForInfinity (third-party, user_data/strategies_ext/nfi). Its own required settings: 5m, 6 slots, unlimited stake. Leverage forced to 1 (owner rule).",
+  "timeframe": "5m",
+  "max_open_trades": 6,
+  "stake_amount": "unlimited",
+  "tradable_balance_ratio": 0.99,
+  "nfi_parameters": {
+    "futures_mode_leverage": 1.0,
+    "futures_mode_leverage_rebuy_mode": 1.0,
+    "futures_mode_leverage_grind_mode": 1.0
+  }
+}
