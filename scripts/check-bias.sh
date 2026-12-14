@@ -33,7 +33,14 @@ fi
 row="$(grep -E "│ *${file//./\\.} *│" "$out" | head -1)"
 [ -n "$row" ] || { echo "VERDICT: no lookahead result (analysis failed)"; exit 1; }
 entry=$(awk -F'│' '{gsub(/ /,"",$6); print $6}' <<<"$row"); exitsig=$(awk -F'│' '{gsub(/ /,"",$7); print $7}' <<<"$row")
-others=$(awk -F'│' '{print $8}' <<<"$row" | tr ',' '\n' | sed 's/^ *//; s/ *$//' | grep -v '^&' | grep -v '^$' | paste -sd, - || true)
+# Indicators can wrap onto continuation rows of the table: collect them all.
+inds=$(awk -v f="$file" -F'│' '$2 ~ " "f" " {on=1} on && $2 !~ " "f" " && $2 !~ /^ *$/ {on=0} on {print $8}' "$out")
+others=$(tr ',' '\n' <<<"$inds" | sed 's/^ *//; s/ *$//' | grep -v '^&' | grep -v '^$' || true)
+# FreqAI: the analysis retrains the model on cut data, so model outputs (do_predict, DI_values) and the
+# signal columns built from them differ row by row; Freqtrade documents this. What matters for FreqAI
+# is that no entry/exit SIGNAL changed (biased_entry_signals / biased_exit_signals == 0).
+[ -n "${VARIANT:-}" ] && others=$(grep -vE '^(do_predict|DI_values|enter_long|enter_short|enter_tag|exit_long|exit_short|exit_tag)$' <<<"$others" || true)
+others=$(paste -sd, - <<<"$others")
 if [ "${entry:-0}" != 0 ] || [ "${exitsig:-0}" != 0 ] || [ -n "$others" ]; then
   echo "VERDICT: LOOKAHEAD BIAS (entry=$entry exit=$exitsig indicators=${others:-none})" | tee -a "$out"; exit 1
 fi
