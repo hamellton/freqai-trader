@@ -34,11 +34,16 @@ class RegimeCore:
     _crash_cache: dict = {}
 
     # The ranking needs every coin of the universe even when Freqtrade analyses one pair alone
-    # (lookahead-analysis does), so the universe is the configured static whitelist.
+    # (lookahead-analysis replaces the whitelist with a single pair), so the universe is fixed here
+    # and must match the configured whitelist (config.base.json / config.futures.json).
     # Daily history comes from informative pairs: Freqtrade loads startup_candle_count candles of
     # every timeframe, so a strategy using this core needs startup_candle_count >= regime_sma + ~30.
+    universe_bases = ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "DOGE", "AVAX", "LINK", "DOT"]
+
     def _universe(self) -> list[str]:
-        return list(self.config["exchange"]["pair_whitelist"])
+        stake = self.config.get("stake_currency", "USDT")
+        suffix = f":{stake}" if self.config.get("trading_mode") == "futures" else ""
+        return [f"{b}/{stake}{suffix}" for b in self.universe_bases]
 
     def informative_pairs(self):
         return [(p, "1d") for p in self._universe()] + [(self._btc_pair(), self.timeframe)]
