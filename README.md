@@ -9,10 +9,11 @@
 | Сервис | Что делает | Адрес (только локально) |
 |---|---|---|
 | `bot-ml` | FreqAI-стратегия `FreqaiLgbmV1` (LightGBM), dry-run | http://127.0.0.1:8080 (FreqUI) |
-| `bot-baseline` | классическая стратегия `TrendEmaAdx`, dry-run, эталон для сравнения | http://127.0.0.1:8081 |
+| `bot-baseline` | сторонняя стратегия `NostalgiaForInfinityX8`, спот, dry-run (до 2026-12-14 — `TrendEmaAdx`) | http://127.0.0.1:8081 |
+| `bot-futures` | `NostalgiaForInfinityX8` на фьючерсах, лонг и шорт, плечо ×1, dry-run | http://127.0.0.1:8083 |
 | `bot-live` | реальная торговля, **выключен** (профиль `live`) | 127.0.0.1:8082 |
 | `control` | Java-сервис: опрос ботов, история состояния, позже риски, отчёты, эксперименты | http://127.0.0.1:8090/api/bots |
-| `postgres` | БД `ft_ml`, `ft_baseline`, `ft_live`, `control` | 127.0.0.1:15432 |
+| `postgres` | БД `ft_ml`, `ft_baseline`, `ft_futures`, `ft_live`, `control` (базы, добавленные позже, создаёт одноразовый сервис `db-init`) | 127.0.0.1:15432 |
 | `autoheal` | перезапускает зависшие контейнеры | — |
 
 Подробнее: [ARCHITECTURE.md](ARCHITECTURE.md) · план: [PLAN.md](PLAN.md) · прогресс: [PROGRESS.md](PROGRESS.md) · стратегии: [STRATEGIES.md](STRATEGIES.md) · эксперименты: [EXPERIMENTS.md](EXPERIMENTS.md).
@@ -53,7 +54,7 @@ Java-сервис отдаёт историю состояния ботов: `cu
 ## Где работает
 
 - **Mac** — главная копия проекта: разработка, тесты, бэктесты.
-- **Windows-ноутбук** — круглосуточный dry-run, зеркало Mac (деплой только через `scripts/deploy-win.sh`, руками там ничего не правится). FreqUI оттуда открывается через SSH-туннель: `scripts/tunnel-win.sh`, затем http://127.0.0.1:18080 (второй бот в FreqUI — http://127.0.0.1:18081). Пароли — в `.env.windows`.
+- **Windows-ноутбук** — круглосуточный dry-run, зеркало Mac (деплой только через `scripts/deploy-win.sh`, руками там ничего не правится). FreqUI оттуда открывается через SSH-туннель: `scripts/tunnel-win.sh`, затем http://127.0.0.1:18080 (другие боты в FreqUI — http://127.0.0.1:18081 и http://127.0.0.1:18083). Пароли — в `.env.windows`.
 - **Oracle Cloud** — позже.
 
 ## Безопасность

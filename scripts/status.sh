@@ -3,7 +3,7 @@
 source "$(dirname "$0")/_lib.sh"; need_env
 compose --profile live ps --format 'table {{.Service}}\t{{.State}}\t{{.Status}}'
 user="$(envval FT_API_USERNAME)"; pass="$(envval FT_API_PASSWORD)"
-for bot in "ml:$(envval BOT_ML_PORT)" "baseline:$(envval BOT_BASELINE_PORT)"; do
+for bot in "ml:$(envval BOT_ML_PORT)" "baseline:$(envval BOT_BASELINE_PORT)" "futures:$(envval BOT_FUTURES_PORT)"; do
   name="${bot%%:*}"; port="${bot##*:}"
   if cfg=$(curl -fsS -m 5 -u "$user:$pass" "http://127.0.0.1:$port/api/v1/show_config" 2>/dev/null); then
     prof=$(curl -fsS -m 5 -u "$user:$pass" "http://127.0.0.1:$port/api/v1/profit" 2>/dev/null || echo '{}')

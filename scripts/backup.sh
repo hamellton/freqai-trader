@@ -3,7 +3,7 @@
 source "$(dirname "$0")/_lib.sh"; need_env
 ts="$(date -u +%Y%m%dT%H%M%SZ)"; dir="backups/$ts"; mkdir -p "$dir"
 admin="$(envval POSTGRES_ADMIN_USER)"
-for db in ft_ml ft_baseline ft_live control; do
+for db in ft_ml ft_baseline ft_futures ft_live control; do
   compose exec -T postgres pg_dump -U "${admin:-postgres}" -Fc "$db" > "$dir/$db.dump"
 done
 tar -czf "$dir/config.tgz" user_data/config user_data/strategies

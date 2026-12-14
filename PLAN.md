@@ -71,7 +71,7 @@
 | Тесты | JUnit 5, Testcontainers (настоящий PostgreSQL), MockRestServiceServer |
 | Панель | FreqUI (встроена во Freqtrade) плюс страницы и REST сервиса `control` |
 | Уведомления | Telegram (встроенный во Freqtrade плюс отчёты от `control`) |
-| Запуск | Docker Compose: `postgres`, `bot-ml`, `bot-baseline`, `bot-live` (профиль live), `control`, `autoheal` |
+| Запуск | Docker Compose: `postgres`, `db-init`, `bot-ml`, `bot-baseline`, `bot-futures`, `bot-live` (профиль live), `control`, `autoheal` |
 | Хосты | Mac — главная копия проекта (разработка, бэктесты); Windows-ноутбук — 24/7 dry-run (зеркало, деплой с Mac); Oracle — позже |
 
 ```

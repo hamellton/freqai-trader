@@ -8,7 +8,7 @@
           ┌───────────────────────────────┼───────────────────────────────┐
           ▼                               ▼                               ▼
    bot-ml (Freqtrade+FreqAI)      bot-baseline (Freqtrade)        bot-live (Freqtrade)
-   FreqaiLgbmV1, dry-run          TrendEmaAdx, dry-run            профиль "live", ВЫКЛЮЧЕН
+   FreqaiLgbmV1, dry-run          NostalgiaForInfinityX8, спот    профиль "live", ВЫКЛЮЧЕН
    1000 USDT виртуально           1000 USDT виртуально            реальные ключи без вывода
    :8080 (API + FreqUI)           :8081                           :8082
           │ SQLAlchemy                    │                               │
@@ -34,6 +34,7 @@
 4. **Мониторинг:** `control` раз в минуту читает `/show_config`, `/balance`, `/profit`, `/count` у каждого бота и пишет снимок в `control.bot_snapshot`. Недоступность бота тоже записывается (`reachable=false`).
 
 ## Конфигурация
+- Третий виртуальный бот `bot-futures` (:8083, БД `ft_futures`): NostalgiaForInfinityX8 на фьючерсах Binance, изолированная маржа, плечо ×1. Слои: `config.base.json` → `config.futures.json` → `config.bot-futures.json` → `config.nfi.json`. Базу создаёт одноразовый сервис `db-init` (`docker/postgres/ensure-databases.sh`).
 - Слои: `config.base.json` (биржа, пары, ордера, API) → `config.bot-ml.json` / `config.bot-baseline.json` / `config.live.json`.
 - Риск-параметры стратегий — в `user_data/strategies/risk_profile.py` (общий для всех стратегий).
 - Секреты — переменные окружения из `.env`: `FREQTRADE__API_SERVER__PASSWORD`, `FREQTRADE__DB_URL` и т. д. переопределяют значения из конфигов.

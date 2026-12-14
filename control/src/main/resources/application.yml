@@ -44,3 +44,7 @@ trader:
       base-url: ${BOT_BASELINE_URL:http://bot-baseline:8080}
       username: ${FT_API_USERNAME:}
       password: ${FT_API_PASSWORD:}
+    - id: futures
+      base-url: ${BOT_FUTURES_URL:http://bot-futures:8080}
+      username: ${FT_API_USERNAME:}
+      password: ${FT_API_PASSWORD:}

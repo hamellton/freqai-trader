@@ -22,7 +22,7 @@ Use-SshDockerConfig $Root
 $ts = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ')
 $dir = Join-Path 'backups' $ts
 New-Item -ItemType Directory -Force $dir | Out-Null
-foreach ($db in 'ft_ml', 'ft_baseline', 'ft_live', 'control') {
+foreach ($db in 'ft_ml', 'ft_baseline', 'ft_futures', 'ft_live', 'control') {
     # Dump inside the container and copy the file out: PowerShell pipes would corrupt binary output.
     docker compose --env-file .env exec -T postgres sh -c "pg_dump -U `"`$POSTGRES_USER`" -Fc $db > /tmp/$db.dump" 2>&1 | Out-Null
     docker compose --env-file .env cp "postgres:/tmp/$db.dump" (Join-Path $dir "$db.dump") 2>&1 | Out-Null

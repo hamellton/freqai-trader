@@ -102,6 +102,48 @@ services:
       - "127.0.0.1:${BOT_BASELINE_PORT:-8081}:8080"
     mem_limit: 2g
 
+  # One-shot: creates databases added after the postgres volume was initialised (idempotent).
+  db-init:
+    image: postgres:18.7-alpine
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD in .env}
+      FT_FUTURES_DB_PASSWORD: ${FT_FUTURES_DB_PASSWORD:?set FT_FUTURES_DB_PASSWORD in .env}
+    volumes:
+      - ./docker/postgres/ensure-databases.sh:/ensure-databases.sh:ro
+    entrypoint: ["sh", "/ensure-databases.sh"]
+    logging: *logging
+
+  # Futures, long and short, leverage 1 (config.nfi.json), isolated margin. Dry-run only.
+  bot-futures:
+    <<: *freqtrade
+    container_name: ft-bot-futures
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *freqtrade-env
+      FREQTRADE__DB_URL: postgresql+psycopg://ft_futures:${FT_FUTURES_DB_PASSWORD}@postgres:5432/ft_futures
+      FREQTRADE__TELEGRAM__ENABLED: ${TELEGRAM_ENABLED:-false}
+      FREQTRADE__TELEGRAM__TOKEN: ${TELEGRAM_TOKEN_FUTURES:-}
+    command: >
+      trade
+      --logfile /freqtrade/user_data/logs/bot-futures.log
+      --config /freqtrade/user_data/config/config.base.json
+      --config /freqtrade/user_data/config/config.futures.json
+      --config /freqtrade/user_data/config/config.bot-futures.json
+      --config /freqtrade/user_data/config/config.nfi.json
+      --strategy NostalgiaForInfinityX8
+    ports:
+      - "127.0.0.1:${BOT_FUTURES_PORT:-8083}:8080"
+    mem_limit: 2g
+
   # REAL MONEY. Not started by `docker compose up`: only with `--profile live`, and even then
   # the container refuses to run unless LIVE_TRADING_ENABLED=true in .env (set by scripts/live-enable.sh
   # after an explicit confirmation). API keys must have NO withdrawal rights.
@@ -168,6 +210,7 @@ services:
       FT_API_PASSWORD: ${FT_API_PASSWORD}
       BOT_ML_URL: http://bot-ml:8080
       BOT_BASELINE_URL: http://bot-baseline:8080
+      BOT_FUTURES_URL: http://bot-futures:8080
     ports:
       - "127.0.0.1:${CONTROL_PORT:-8090}:8090"
     mem_limit: 768m

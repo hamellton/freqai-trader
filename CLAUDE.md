@@ -5,8 +5,8 @@ Automated crypto trading system. Owner speaks Russian; answer in Russian, plain 
 ## Stack (decided 2026-12-13, do not change without the owner)
 - **Freqtrade 2026.11 + FreqAI** = trading engine, backtesting, dry-run, live, ML (Python lives ONLY here: `user_data/strategies/*.py`). Own image `docker/freqtrade/Dockerfile` = official `freqtradeorg/freqtrade:<tag>` + `psycopg[binary]` (official image has no PostgreSQL driver).
 - **control/** = our service: Java 25, Spring Boot 4.2, JPA/Hibernate, Flyway, Gradle 9 Kotlin DSL, package `com.freqaitrader.control`. Owner prefers Java over Python for everything we write ourselves.
-- **PostgreSQL 18.7**, no SQLite anywhere. DBs: `ft_ml`, `ft_baseline`, `ft_live` (owned by Freqtrade, its own migrations), `control` (Flyway, `control/src/main/resources/db/migration`). Never write into the `ft_*` databases from Java.
-- Docker Compose (`docker-compose.yml`), services: postgres, bot-ml, bot-baseline, bot-live (profile `live`), control, autoheal.
+- **PostgreSQL 18.7**, no SQLite anywhere. DBs: `ft_ml`, `ft_baseline`, `ft_futures`, `ft_live` (owned by Freqtrade, its own migrations), `control` (Flyway, `control/src/main/resources/db/migration`). Never write into the `ft_*` databases from Java.
+- Docker Compose (`docker-compose.yml`), services: postgres, db-init (one-shot, creates DBs added later), bot-ml, bot-baseline (NFI X8 spot), bot-futures (NFI X8 futures x1), bot-live (profile `live`), control, autoheal.
 
 ## Hard rules
 - **No real money** without the owner's explicit written permission. `bot-live` stays behind profile `live` + `LIVE_TRADING_ENABLED=true`; never set that flag, never ask for real API keys before stage 8. Keys must never have withdrawal rights.
