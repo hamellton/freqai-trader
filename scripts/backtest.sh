@@ -12,6 +12,7 @@
 #      PAIRS=<name> adds user_data/config/pairs/<name>.json (another pair whitelist; recorded in notes and folder name);
 #      RISK=<name> adds user_data/config/risk/<name>.json (stop / take-profit / trailing / exit-signal override);
 #      DETAIL=<tf|empty> intra-candle detail timeframe (default 5m);
+#      FEE=<ratio> fee per side (default 0.0015 = 0.15 %, conservative; Binance futures taker is 0.0005);
 #      VARIANT=<backtest-ml config> for FreqAI strategies; SKIP_DOWNLOAD=1 to skip the data update; NOTES="..." free text stored with the run.
 source "$(dirname "$0")/_lib.sh"; need_env
 strategy="${1:?strategy}"; period="${2:?period}"; shift 2
@@ -23,7 +24,7 @@ case "$period" in
   [0-9]*-*) timerange="$period"; period=custom ;;
   *) echo "Unknown period: $period"; exit 1 ;;
 esac
-FEE=0.0015; DETAIL="${DETAIL-5m}"   # DETAIL= (empty) for 5m strategies: no 1m data, so no intra-candle detail
+FEE="${FEE:-0.0015}"; DETAIL="${DETAIL-5m}"   # DETAIL= (empty) for 5m strategies: no 1m data, so no intra-candle detail
 configs=(--config /freqtrade/user_data/config/config.base.json)
 [ "${MARKET:-spot}" = futures ] && configs+=(--config /freqtrade/user_data/config/config.futures.json)
 [[ "$strategy" == NostalgiaForInfinity* ]] && configs+=(--config /freqtrade/user_data/config/config.nfi.json)
