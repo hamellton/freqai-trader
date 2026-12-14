@@ -3,14 +3,18 @@
 #   lookahead-analysis  — does any signal use future candles? (backtest vs candle-by-candle replay)
 #   recursive-analysis  — do indicators change with the amount of startup history?
 # Output: experiments/bias/<Strategy>.txt ; exit code 1 if lookahead bias is found.
-# Usage: [MARKET=futures] [VARIANT=<name>] scripts/check-bias.sh <Strategy> [timerange]   (default: first half of in-sample)
+# Usage: [MARKET=futures] [VARIANT=<name>] [STRATEGY_PATH=user_data/strategies_ext/nfi] scripts/check-bias.sh <Strategy> [timerange]   (default: first half of in-sample)
 source "$(dirname "$0")/_lib.sh"; need_env
 strategy="${1:?strategy}"; timerange="${2:-20240301-20241201}"
 mkdir -p experiments/bias; out="experiments/bias/$strategy.txt"
 cfg=(--config /freqtrade/user_data/config/config.base.json)
 [ "${MARKET:-spot}" = futures ] && cfg+=(--config /freqtrade/user_data/config/config.futures.json)
+case "$strategy" in NostalgiaForInfinity*) cfg+=(--config /freqtrade/user_data/config/config.nfi.json) ;; esac
+# External strategies (scripts/fetch-ext-strategies.sh) live outside user_data/strategies.
+sdir="${STRATEGY_PATH:-user_data/strategies}"
+[ -n "${STRATEGY_PATH:-}" ] && cfg+=(--strategy-path "/freqtrade/$STRATEGY_PATH")
 # Freqtrade reports the file name; several strategies may share one file.
-file="$(grep -lE "^class $strategy\(" user_data/strategies/*.py | head -1)"; file="$(basename "${file:-$strategy.py}")"
+file="$(grep -lE "^class $strategy\(" "$sdir"/*.py | head -1)"; file="$(basename "${file:-$strategy.py}")"
 # FreqAI strategies: VARIANT=<backtest-ml config>; the _bias-check overlay gives the analysis its own model folder
 # (it deletes that folder before running). FreqAI marks the target columns (&...) as "biased": that is expected.
 if [ -n "${VARIANT:-}" ]; then
