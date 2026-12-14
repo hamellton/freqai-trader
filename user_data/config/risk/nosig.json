@@ -1,0 +1,1 @@
+{"_comment": "Turn off the strategy exit signal: trades close only by stop / take-profit / trailing / time stop.", "use_exit_signal": false}

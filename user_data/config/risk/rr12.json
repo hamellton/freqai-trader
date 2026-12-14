@@ -1,0 +1,10 @@
+{
+  "_comment": "Risk:reward 1:2. Stop -3 %, take-profit +6 %, trailing from +4 % at 2 % below the high; after 3 days exit at break-even or better. Strategy exit signal kept.",
+  "stoploss": -0.03,
+  "minimal_roi": {"0": 0.06, "4320": 0.0},
+  "trailing_stop": true,
+  "trailing_stop_positive": 0.02,
+  "trailing_stop_positive_offset": 0.04,
+  "trailing_only_offset_is_reached": true,
+  "use_exit_signal": true
+}
