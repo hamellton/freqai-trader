@@ -3,11 +3,14 @@
 #   lookahead-analysis  — does any signal use future candles? (backtest vs candle-by-candle replay)
 #   recursive-analysis  — do indicators change with the amount of startup history?
 # Output: experiments/bias/<Strategy>.txt ; exit code 1 if lookahead bias is found.
-# Usage: [VARIANT=<name>] scripts/check-bias.sh <Strategy> [timerange]   (default: first half of in-sample)
+# Usage: [MARKET=futures] [VARIANT=<name>] scripts/check-bias.sh <Strategy> [timerange]   (default: first half of in-sample)
 source "$(dirname "$0")/_lib.sh"; need_env
 strategy="${1:?strategy}"; timerange="${2:-20240301-20241201}"
 mkdir -p experiments/bias; out="experiments/bias/$strategy.txt"
 cfg=(--config /freqtrade/user_data/config/config.base.json)
+[ "${MARKET:-spot}" = futures ] && cfg+=(--config /freqtrade/user_data/config/config.futures.json)
+# Freqtrade reports the file name; several strategies may share one file.
+file="$(grep -lE "^class $strategy\(" user_data/strategies/*.py | head -1)"; file="$(basename "${file:-$strategy.py}")"
 # FreqAI strategies: VARIANT=<backtest-ml config>; the _bias-check overlay gives the analysis its own model folder
 # (it deletes that folder before running). FreqAI marks the target columns (&...) as "biased": that is expected.
 if [ -n "${VARIANT:-}" ]; then
@@ -27,7 +30,7 @@ fi
     | grep -vE "environment_vars|Key parts| INFO - |data starts at|calls to get OHLCV" | grep -E "│|┃|No variance|variance|ERROR|WARN|lookahead" || true
 } | tee "$out"
 # Verdict: biased entry/exit signals, or a biased indicator that is not a FreqAI target (&...), fail the check.
-row="$(grep -E "│ *$strategy\.py *│" "$out" | head -1)"
+row="$(grep -E "│ *${file//./\\.} *│" "$out" | head -1)"
 [ -n "$row" ] || { echo "VERDICT: no lookahead result (analysis failed)"; exit 1; }
 entry=$(awk -F'│' '{gsub(/ /,"",$6); print $6}' <<<"$row"); exitsig=$(awk -F'│' '{gsub(/ /,"",$7); print $7}' <<<"$row")
 others=$(awk -F'│' '{print $8}' <<<"$row" | tr ',' '\n' | sed 's/^ *//; s/ *$//' | grep -v '^&' | grep -v '^$' | paste -sd, - || true)
