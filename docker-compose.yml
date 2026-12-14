@@ -96,10 +96,11 @@ services:
       --logfile /freqtrade/user_data/logs/bot-baseline.log
       --config /freqtrade/user_data/config/config.base.json
       --config /freqtrade/user_data/config/config.bot-baseline.json
-      --strategy TrendEmaAdx
+      --config /freqtrade/user_data/config/config.nfi.json
+      --strategy NostalgiaForInfinityX8
     ports:
       - "127.0.0.1:${BOT_BASELINE_PORT:-8081}:8080"
-    mem_limit: 1g
+    mem_limit: 2g
 
   # REAL MONEY. Not started by `docker compose up`: only with `--profile live`, and even then
   # the container refuses to run unless LIVE_TRADING_ENABLED=true in .env (set by scripts/live-enable.sh

@@ -1,5 +1,5 @@
 {
-  "_comment": "Overlay for NostalgiaForInfinity (third-party, user_data/strategies_ext/nfi). Its own required settings: 5m, 6 slots, unlimited stake. Leverage forced to 1 (owner rule).",
+  "_comment": "Overlay for NostalgiaForInfinity (third-party; bot copy user_data/strategies/NostalgiaForInfinityX8.py, backtest copies user_data/strategies_ext/nfi*). Used by bot-baseline since 2026-12-14 (rollback: --strategy TrendEmaAdx, drop this overlay, mem_limit 1g). Its own required settings: 5m, 6 slots, unlimited stake. Leverage forced to 1 (owner rule).",
   "timeframe": "5m",
   "max_open_trades": 6,
   "stake_amount": "unlimited",
