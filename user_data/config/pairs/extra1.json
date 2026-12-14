@@ -1,0 +1,4 @@
+{
+  "_comment": "Robustness pair set extra1: liquid Binance USDT pairs outside the main 10, listed before 2024-03.",
+  "exchange": { "pair_whitelist": ["TRX/USDT", "LTC/USDT", "BCH/USDT", "NEAR/USDT", "ATOM/USDT", "UNI/USDT", "ETC/USDT", "FIL/USDT", "APT/USDT", "ARB/USDT"] }
+}

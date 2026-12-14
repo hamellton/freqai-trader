@@ -1,0 +1,4 @@
+{
+  "_comment": "Robustness pair set extra2: liquid Binance USDT pairs outside the main 10, listed before 2024-03.",
+  "exchange": { "pair_whitelist": ["OP/USDT", "INJ/USDT", "SUI/USDT", "FET/USDT", "AAVE/USDT", "XLM/USDT", "HBAR/USDT", "ICP/USDT", "SAND/USDT", "GALA/USDT"] }
+}

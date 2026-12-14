@@ -9,6 +9,7 @@
 #            YYYYMMDD-YYYYMMDD                    (custom, marked as such)
 # Env: MARKET=futures adds config.futures.json (USDT-M perpetuals, long+short, leverage 1);
 #      LEVERAGE=<x> futures leverage for testing (default 1; passed as project_leverage and to NFI);
+#      PAIRS=<name> adds user_data/config/pairs/<name>.json (another pair whitelist; recorded in notes and folder name);
 #      RISK=<name> adds user_data/config/risk/<name>.json (stop / take-profit / trailing / exit-signal override);
 #      DETAIL=<tf|empty> intra-candle detail timeframe (default 5m);
 #      VARIANT=<backtest-ml config> for FreqAI strategies; SKIP_DOWNLOAD=1 to skip the data update; NOTES="..." free text stored with the run.
@@ -36,6 +37,11 @@ if [ -n "${RISK:-}" ]; then
   [ -f "user_data/config/risk/$RISK.json" ] || { echo "No risk config $RISK"; exit 1; }
   configs+=(--config "/freqtrade/user_data/config/risk/$RISK.json")
 fi
+if [ -n "${PAIRS:-}" ]; then
+  [ -f "user_data/config/pairs/$PAIRS.json" ] || { echo "No pair set $PAIRS"; exit 1; }
+  configs+=(--config "/freqtrade/user_data/config/pairs/$PAIRS.json")
+  NOTES="pairs=$PAIRS${NOTES:+; $NOTES}"
+fi
 [ "${SKIP_DOWNLOAD:-0}" = 1 ] || "$ROOT/scripts/download-data.sh" >/dev/null
 
 LEVERAGE="${LEVERAGE:-1}"
@@ -43,13 +49,13 @@ LEVERAGE="${LEVERAGE:-1}"
 if [ "$LEVERAGE" != 1 ] && [ "${MARKET:-spot}" != futures ]; then echo "LEVERAGE needs MARKET=futures (spot has no leverage)"; exit 1; fi
 
 # Own results folder per run, so parallel runs never read each other's "last result".
-rundir="user_data/backtest_results/$(date -u +%Y%m%dT%H%M%SZ)-$strategy-${VARIANT:-default}${RISK:+-$RISK}-${MARKET:-spot}$([ "$LEVERAGE" = 1 ] || echo "-x$LEVERAGE")-$period-$$"
+rundir="user_data/backtest_results/$(date -u +%Y%m%dT%H%M%SZ)-$strategy-${VARIANT:-default}${RISK:+-$RISK}${PAIRS:+-$PAIRS}-${MARKET:-spot}$([ "$LEVERAGE" = 1 ] || echo "-x$LEVERAGE")-$period-$$"
 mkdir -p "$rundir"
 # Leverage overlay lives in the run folder (applied last, so it wins).
 jq -n --argjson l "$LEVERAGE" '{project_leverage: $l, nfi_parameters: {futures_mode_leverage: $l,
   futures_mode_leverage_rebuy_mode: $l, futures_mode_leverage_grind_mode: $l}}' > "$rundir/leverage.json"
 configs+=(--config "/freqtrade/$rundir/leverage.json")
-echo "== $strategy ${VARIANT:+[$VARIANT] }${RISK:+risk=$RISK }| ${MARKET:-spot} x$LEVERAGE | $period ($timerange) | fee $FEE | detail $DETAIL | protections on"
+echo "== $strategy ${VARIANT:+[$VARIANT] }${RISK:+risk=$RISK }${PAIRS:+pairs=$PAIRS }| ${MARKET:-spot} x$LEVERAGE | $period ($timerange) | fee $FEE | detail $DETAIL | protections on"
 compose run --rm --no-deps backtester backtesting \
   "${configs[@]}" --strategy "$strategy" --timerange "$timerange" \
   --fee "$FEE" ${DETAIL:+--timeframe-detail "$DETAIL"} --enable-protections \
