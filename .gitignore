@@ -26,3 +26,4 @@ __pycache__/
 
 # Windows host: docker config for ssh sessions
 .docker-ssh/
+user_data/strategies_ext/

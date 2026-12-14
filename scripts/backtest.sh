@@ -9,6 +9,7 @@
 #            YYYYMMDD-YYYYMMDD                    (custom, marked as such)
 # Env: MARKET=futures adds config.futures.json (USDT-M perpetuals, long+short, leverage 1);
 #      RISK=<name> adds user_data/config/risk/<name>.json (stop / take-profit / trailing / exit-signal override);
+#      DETAIL=<tf|empty> intra-candle detail timeframe (default 5m);
 #      VARIANT=<backtest-ml config> for FreqAI strategies; SKIP_DOWNLOAD=1 to skip the data update; NOTES="..." free text stored with the run.
 source "$(dirname "$0")/_lib.sh"; need_env
 strategy="${1:?strategy}"; period="${2:?period}"; shift 2
@@ -20,7 +21,7 @@ case "$period" in
   [0-9]*-*) timerange="$period"; period=custom ;;
   *) echo "Unknown period: $period"; exit 1 ;;
 esac
-FEE=0.0015; DETAIL=5m
+FEE=0.0015; DETAIL="${DETAIL-5m}"   # DETAIL= (empty) for 5m strategies: no 1m data, so no intra-candle detail
 configs=(--config /freqtrade/user_data/config/config.base.json)
 [ "${MARKET:-spot}" = futures ] && configs+=(--config /freqtrade/user_data/config/config.futures.json)
 [ "$strategy" = BuyAndHold ] && configs+=(--config /freqtrade/user_data/config/config.backtest-bh.json)
@@ -41,7 +42,7 @@ mkdir -p "$rundir"
 echo "== $strategy ${VARIANT:+[$VARIANT] }${RISK:+risk=$RISK }| ${MARKET:-spot} | $period ($timerange) | fee $FEE | detail $DETAIL | protections on"
 compose run --rm --no-deps backtester backtesting \
   "${configs[@]}" --strategy "$strategy" --timerange "$timerange" \
-  --fee "$FEE" --timeframe-detail "$DETAIL" --enable-protections \
+  --fee "$FEE" ${DETAIL:+--timeframe-detail "$DETAIL"} --enable-protections \
   --breakdown week month --cache none --export trades --backtest-directory "/freqtrade/$rundir" --notes "${NOTES:-$period}" "$@" \
   2>&1 | grep -vE "environment_vars|Key parts| INFO - " | sed -n '/BACKTESTING REPORT/,$p'
 
