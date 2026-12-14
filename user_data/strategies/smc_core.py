@@ -86,7 +86,23 @@ class LevelRisk:
     lv_r_min, lv_r_max = 0.008, 0.08 # stop distance 0.8 %..8 % (round-trip fees are 0.3 %)
     lv_breakeven_r = 1.0             # after +1R move the stop to entry + fees
     lv_fee_buffer = 0.003
-    lv_max_hold = timedelta(hours=48)
+
+    # Exit plan (config key "lv_exit_mode", set by RISK=so-* overlays; see SMART_MONEY.md "Фиксация частями"):
+    #   fixed  - whole position at the setup target, break-even after +1R (the default, as before)
+    #   half1r - sell 1/2 at +1R, stop to break-even, the rest at the setup target
+    #   thirds - sell 1/3 at +1R and 1/3 at +2R; the last third trails 1R behind the best price, no target
+    #   runner - sell 1/2 at +1R; the rest trails 1R behind the best price, no target, holds up to 7 days
+    position_adjustment_enable = True    # needed for partial exits; we never add to a position
+    max_entry_position_adjustment = 0
+    lv_plans = {
+        "fixed":  {"parts": [],                     "target": True,  "trail_r": None, "hold_h": 48},
+        "half1r": {"parts": [(1.0, 0.5)],           "target": True,  "trail_r": None, "hold_h": 48},
+        "thirds": {"parts": [(1.0, 1/3), (2.0, 0.5)], "target": False, "trail_r": 1.0, "hold_h": 168},
+        "runner": {"parts": [(1.0, 0.5)],           "target": False, "trail_r": 1.0, "hold_h": 168},
+    }
+
+    def _lv_plan(self) -> dict:
+        return self.lv_plans[self.config.get("lv_exit_mode", "fixed")]
 
     # --- helpers ---
     def _lv_signal_row(self, pair: str, before: datetime):
@@ -147,6 +163,29 @@ class LevelRisk:
             if lv is not None:
                 trade.set_custom_data("lv_stop", lv[0])
                 trade.set_custom_data("lv_target", lv[1])
+                trade.set_custom_data("lv_entry", float(order.safe_price))
+
+    # --- partial exits ---
+    def adjust_trade_position(self, trade: Trade, current_time: datetime, current_rate: float,
+                              current_profit: float, min_stake: float | None, max_stake: float,
+                              current_entry_rate: float, current_exit_rate: float,
+                              current_entry_profit: float, current_exit_profit: float, **kwargs):
+        parts = self._lv_plan()["parts"]
+        done = trade.nr_of_successful_exits
+        if done >= len(parts) or trade.has_open_orders:
+            return None
+        stop, entry = trade.get_custom_data("lv_stop"), trade.get_custom_data("lv_entry")
+        if stop is None or entry is None:
+            return None
+        r = abs(entry - stop)
+        at_r, share = parts[done]
+        moved = (entry - current_exit_rate) if trade.is_short else (current_exit_rate - entry)
+        if moved < at_r * r:
+            return None
+        amount = -trade.stake_amount * share      # share of what is still open
+        if min_stake and abs(amount) < min_stake:
+            return None
+        return amount, f"tp{done + 1}_{at_r:g}R"
 
     # --- exits ---
     def custom_stoploss(self, pair: str, trade: Trade, current_time: datetime, current_rate: float,
@@ -154,22 +193,30 @@ class LevelRisk:
         stop = trade.get_custom_data("lv_stop")
         if stop is None:
             return None
-        entry = trade.open_rate
+        entry = trade.get_custom_data("lv_entry") or trade.open_rate
         r = abs(entry - stop)
+        trail = self._lv_plan()["trail_r"]
         if trade.is_short:
-            if (trade.min_rate or entry) <= entry - self.lv_breakeven_r * r:
+            best = trade.min_rate or entry
+            if best <= entry - self.lv_breakeven_r * r:
                 stop = min(stop, entry * (1 - self.lv_fee_buffer))
+                if trail:
+                    stop = min(stop, best + trail * r)
         else:
-            if (trade.max_rate or entry) >= entry + self.lv_breakeven_r * r:
+            best = trade.max_rate or entry
+            if best >= entry + self.lv_breakeven_r * r:
                 stop = max(stop, entry * (1 + self.lv_fee_buffer))
+                if trail:
+                    stop = max(stop, best - trail * r)
         return stoploss_from_absolute(stop, current_rate, is_short=trade.is_short, leverage=trade.leverage)
 
     def custom_exit(self, pair: str, trade: Trade, current_time: datetime, current_rate: float,
                     current_profit: float, **kwargs):
-        target = trade.get_custom_data("lv_target")
+        plan = self._lv_plan()
+        target = trade.get_custom_data("lv_target") if plan["target"] else None
         if target is not None:
             if (trade.is_short and current_rate <= target) or (not trade.is_short and current_rate >= target):
                 return "target"
-        if current_time - trade.open_date_utc >= self.lv_max_hold:
+        if current_time - trade.open_date_utc >= timedelta(hours=plan["hold_h"]):
             return "time_stop"
         return None

@@ -1,0 +1,11 @@
+# Bias checks for LevelBreakout, timerange 20240301-20241201, 2026-12-14, commit 0716bc2
+
+## lookahead-analysis
+┃      filename ┃      strategy ┃ has_bias ┃ total_signals ┃ biased_entry_signals ┃ biased_exit_signals ┃ biased_indicators ┃
+│ SmartMoney.py │ LevelBreakout │       No │            30 │                    0 │                   0 │                   │
+
+## recursive-analysis (startup candles 400 vs 820 vs 1600)
+┃ Indicators ┃ 250 (from strategy) ┃     400 ┃    820 ┃   1600 ┃
+│        atr │              0.000% │ -0.000% │      - │      - │
+│     ema200 │              0.946% │  0.008% │ 0.002% │ 0.000% │
+VERDICT: no lookahead bias (FreqAI target columns, if listed, are expected)

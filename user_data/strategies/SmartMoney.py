@@ -205,7 +205,7 @@ class RandomLevel(_LevelBase):
         return super().populate_entry_trend(dataframe, metadata)
 
     def long_setup(self, d):
-        ts = d["date"].astype("int64") // 10**9 // 3600
+        ts = (d["date"] - pd.Timestamp(0, tz="UTC")) // pd.Timedelta(hours=1)  # unit-safe (data is datetime64[ms])
         u = ((ts * 2654435761 + self._seed * 40503 + (1 if d["close"].iloc[-1] < 0 else 0)) % 10007) / 10007.0
         sig = u < self.entry_prob
         stop = d["close"] - self.stop_atr * d["atr"]
