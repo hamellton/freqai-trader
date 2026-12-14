@@ -54,11 +54,11 @@ compose run --rm --no-deps backtester backtesting \
   "${configs[@]}" --strategy "$strategy" --timerange "$timerange" \
   --fee "$FEE" ${DETAIL:+--timeframe-detail "$DETAIL"} --enable-protections \
   --breakdown week month --cache none --export trades --backtest-directory "/freqtrade/$rundir" --notes "${NOTES:-$period}" "$@" \
-  > "$rundir/freqtrade.log" 2>&1
+  > "$rundir/freqtrade.log" 2>&1 || rc=$?
 grep -vE "environment_vars|Key parts| INFO - " "$rundir/freqtrade.log" | sed -n '/BACKTESTING REPORT/,$p'
 if [ ! -f "$rundir/.last_result.json" ]; then
-  echo "BACKTEST FAILED. Last errors from $rundir/freqtrade.log:"
-  grep -E "ERROR|Error|rror:" "$rundir/freqtrade.log" | tail -5
+  echo "BACKTEST FAILED (exit ${rc:-?}$([ "${rc:-0}" = 137 ] && echo ': killed, most likely out of memory; raise BACKTEST_MEM_LIMIT')). Last errors from $rundir/freqtrade.log:"
+  grep -E "ERROR|Error|rror:" "$rundir/freqtrade.log" | tail -5 || true
   exit 1
 fi
 gzip -f "$rundir/freqtrade.log"
