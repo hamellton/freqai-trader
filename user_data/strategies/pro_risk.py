@@ -70,7 +70,9 @@ class ProRisk:
     ) -> float:
         r = self._pr_r_from_atr(self._pr_last_atr(pair), current_rate)
         total = self.wallets.get_total_stake_amount()
-        stake = min(total * self.pr_risk_per_trade / r, total * self.pr_max_stake_share, max_stake)
+        # The stake is margin: with leverage the position (and the loss at the stop) is stake x leverage.
+        lev = max(leverage or 1.0, 1.0)
+        stake = min(total * self.pr_risk_per_trade / (r * lev), total * self.pr_max_stake_share, max_stake)
         return max(stake, min_stake or 0.0)
 
     def order_filled(self, pair: str, trade: Trade, order: Order, current_time: datetime, **kwargs) -> None:

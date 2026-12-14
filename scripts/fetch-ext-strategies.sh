@@ -3,7 +3,7 @@
 # into user_data/strategies_ext/ (gitignored: we test their code, we do not ship it).
 # Only real trading strategies are copied (no feature demos, no order-execution algos, no 1m scalpers).
 # Skipped: Heracles (needs the "ta" package), FOttStrategy (broken on current numpy).
-# Patches: VolatilitySystem.leverage() 2.0 -> 1.0 (owner's rule: leverage 1).
+# Patches: VolatilitySystem.leverage() 2.0 -> project_leverage (default 1, owner rule).
 # Usage: scripts/fetch-ext-strategies.sh   then   scripts/backtest-ext.sh
 source "$(dirname "$0")/_lib.sh"
 COMMIT=0e5cccc  # 2026-12-05
@@ -26,7 +26,7 @@ for f in Diamond MultiMa PowerTower Strategy001 Strategy001_custom_exit Strategy
          PatternRecognition Bandtastic SwingHighToSky; do cp "$s/$f.py" "$dst/spot/"; done
 for f in FAdxSmaStrategy FSampleStrategy FSupertrendStrategy VolatilitySystem \
          FReinforcedStrategy TrendFollowingStrategy; do cp "$s/futures/$f.py" "$dst/futures/"; done
-sed -i.bak 's/^        return 2\.0$/        return 1.0  # patched: leverage 1 (owner rule)/' "$dst/futures/VolatilitySystem.py"
-rm -f "$dst"/*/*.bak; grep -q "return 1.0  # patched" "$dst/futures/VolatilitySystem.py" || { echo "leverage patch failed"; exit 1; }
+sed -i.bak 's/^        return 2\.0$/        return float(self.config.get("project_leverage", 1.0))  # patched: leverage 1 unless LEVERAGE is set (owner rule)/' "$dst/futures/VolatilitySystem.py"
+rm -f "$dst"/*/*.bak; grep -q "# patched: leverage 1" "$dst/futures/VolatilitySystem.py" || { echo "leverage patch failed"; exit 1; }
 echo "$COMMIT" > "$dst/COMMIT"; rm -rf "$tmp"
 echo "Copied: $(ls "$dst/spot" | wc -l | tr -d ' ') spot, $(ls "$dst/futures" | wc -l | tr -d ' ') futures strategies (commit $COMMIT)."

@@ -3,7 +3,7 @@ FreqaiLgbmLS — FreqaiLgbmV1 for USDT-M futures: long on a predicted rise, shor
 
 The regressor already predicts the signed move (&-s_close = mean close of the next 12 candles / close - 1),
 so the short side is the mirror: enter short when the prediction is below -entry_threshold,
-exit the short when the prediction turns positive. Leverage is always 1 (owner's decision 2026-12-14).
+exit the short when the prediction turns positive. Leverage 1 by default (owner's decision 2026-12-14); backtests can test more with LEVERAGE=<x>.
 Futures only: run with config.futures.json and a *-fut variant (corr pairs in futures format).
 """
 
@@ -52,4 +52,5 @@ class FreqaiLgbmLS(FreqaiLgbmV1):
         self, pair: str, current_time: datetime, current_rate: float, proposed_leverage: float,
         max_leverage: float, entry_tag: str | None, side: str, **kwargs,
     ) -> float:
-        return 1.0
+        # Default 1 (owner rule). Backtests may raise it with LEVERAGE=<x> (config key project_leverage).
+        return min(float(self.config.get("project_leverage", 1.0)), max_leverage)

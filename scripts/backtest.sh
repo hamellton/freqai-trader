@@ -8,6 +8,7 @@
 #            holdout   2026-06-01 .. now          (refused unless HOLDOUT_OK=yes: final candidate only, once)
 #            YYYYMMDD-YYYYMMDD                    (custom, marked as such)
 # Env: MARKET=futures adds config.futures.json (USDT-M perpetuals, long+short, leverage 1);
+#      LEVERAGE=<x> futures leverage for testing (default 1; passed as project_leverage and to NFI);
 #      RISK=<name> adds user_data/config/risk/<name>.json (stop / take-profit / trailing / exit-signal override);
 #      DETAIL=<tf|empty> intra-candle detail timeframe (default 5m);
 #      VARIANT=<backtest-ml config> for FreqAI strategies; SKIP_DOWNLOAD=1 to skip the data update; NOTES="..." free text stored with the run.
@@ -37,10 +38,18 @@ if [ -n "${RISK:-}" ]; then
 fi
 [ "${SKIP_DOWNLOAD:-0}" = 1 ] || "$ROOT/scripts/download-data.sh" >/dev/null
 
+LEVERAGE="${LEVERAGE:-1}"
+[[ "$LEVERAGE" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "LEVERAGE must be a number"; exit 1; }
+if [ "$LEVERAGE" != 1 ] && [ "${MARKET:-spot}" != futures ]; then echo "LEVERAGE needs MARKET=futures (spot has no leverage)"; exit 1; fi
+
 # Own results folder per run, so parallel runs never read each other's "last result".
-rundir="user_data/backtest_results/$(date -u +%Y%m%dT%H%M%SZ)-$strategy-${VARIANT:-default}${RISK:+-$RISK}-${MARKET:-spot}-$period-$$"
+rundir="user_data/backtest_results/$(date -u +%Y%m%dT%H%M%SZ)-$strategy-${VARIANT:-default}${RISK:+-$RISK}-${MARKET:-spot}$([ "$LEVERAGE" = 1 ] || echo "-x$LEVERAGE")-$period-$$"
 mkdir -p "$rundir"
-echo "== $strategy ${VARIANT:+[$VARIANT] }${RISK:+risk=$RISK }| ${MARKET:-spot} | $period ($timerange) | fee $FEE | detail $DETAIL | protections on"
+# Leverage overlay lives in the run folder (applied last, so it wins).
+jq -n --argjson l "$LEVERAGE" '{project_leverage: $l, nfi_parameters: {futures_mode_leverage: $l,
+  futures_mode_leverage_rebuy_mode: $l, futures_mode_leverage_grind_mode: $l}}' > "$rundir/leverage.json"
+configs+=(--config "/freqtrade/$rundir/leverage.json")
+echo "== $strategy ${VARIANT:+[$VARIANT] }${RISK:+risk=$RISK }| ${MARKET:-spot} x$LEVERAGE | $period ($timerange) | fee $FEE | detail $DETAIL | protections on"
 compose run --rm --no-deps backtester backtesting \
   "${configs[@]}" --strategy "$strategy" --timerange "$timerange" \
   --fee "$FEE" ${DETAIL:+--timeframe-detail "$DETAIL"} --enable-protections \
@@ -53,7 +62,7 @@ json="$(unzip -p "$rundir/$latest" "${latest%.zip}.json")"
 commit="$(git rev-parse --short HEAD)$([ -z "$(git status --porcelain -- user_data/strategies user_data/config)" ] || echo -dirty)"
 mkdir -p experiments
 row="$(jq -c --arg s "$strategy" --arg p "$period" --arg tr "$timerange" --arg c "$commit" \
-      --arg v "${VARIANT:-}" --arg m "${MARKET:-spot}" --arg rk "${RISK:-}" --arg n "${NOTES:-}" --arg f "${rundir#user_data/backtest_results/}/$latest" --arg fee "$FEE" --arg d "$DETAIL" --arg ft "${FREQTRADE_TAG:-$(envval FREQTRADE_TAG)}" '
+      --arg v "${VARIANT:-}" --arg m "${MARKET:-spot}" --arg rk "${RISK:-}" --arg lev "$LEVERAGE" --arg n "${NOTES:-}" --arg f "${rundir#user_data/backtest_results/}/$latest" --arg fee "$FEE" --arg d "$DETAIL" --arg ft "${FREQTRADE_TAG:-$(envval FREQTRADE_TAG)}" '
   .strategy[$s] as $r | ($r.wallet_stats // {}) as $w | def r2: if . == null then null else . * 100 | round / 100 end; {
     run_at: (now | todate), strategy: $s, period: $p, timerange: $tr, commit: $c, freqtrade: $ft,
     fee: ($fee|tonumber), timeframe_detail: $d, protections: true,
@@ -68,12 +77,13 @@ row="$(jq -c --arg s "$strategy" --arg p "$period" --arg tr "$timerange" --arg c
     sortino_trades: ($r.sortino | r2), profit_factor: ($r.profit_factor | r2),
     winrate_pct: (($r.winrate // 0) * 100 | . * 10 | round / 10), avg_hold: $r.holding_avg,
     market_change_pct: (($r.market_change // 0) * 100 | r2),
+    liquidations: ([($r.trades // [])[] | select(.exit_reason == "liquidation")] | length),
     # Weekly result of closed trades (weeks without closed trades are not counted).
     weeks_pos: ([($r.periodic_breakdown.week // [])[] | select(.profit_abs > 0)] | length),
     weeks_neg: ([($r.periodic_breakdown.week // [])[] | select(.profit_abs < 0)] | length),
     worst_week_abs: ([($r.periodic_breakdown.week // [])[].profit_abs] | min | r2),
     best_week_abs: ([($r.periodic_breakdown.week // [])[].profit_abs] | max | r2),
-    variant: $v, market: $m, risk: $rk, notes: $n, result_file: $f
+    variant: $v, market: $m, leverage: ($lev|tonumber), risk: $rk, notes: $n, result_file: $f
   }' <<<"$json")"
 echo "$row" >> experiments/registry.jsonl
-jq -r '"registry: \(.strategy) \(.variant)\(if .risk != "" then " risk=" + .risk else "" end) \(.market) \(.period): profit \(.profit_pct)% | maxDD \(.max_dd_pct)% | trades \(.trades) | winrate \(.winrate_pct)% | sortino \(.sortino) | calmar \(.calmar) | market \(.market_change_pct)% | weeks +\(.weeks_pos)/-\(.weeks_neg), worst week \(.worst_week_abs) USDT"' <<<"$row"
+jq -r '"registry: \(.strategy) \(.variant)\(if .risk != "" then " risk=" + .risk else "" end) \(.market)\(if .leverage > 1 then " x\(.leverage)" else "" end) \(.period): profit \(.profit_pct)% | maxDD \(.max_dd_pct)% | trades \(.trades) | winrate \(.winrate_pct)% | sortino \(.sortino) | calmar \(.calmar) | market \(.market_change_pct)% | weeks +\(.weeks_pos)/-\(.weeks_neg), worst week \(.worst_week_abs) USDT\(if .liquidations > 0 then " | LIQUIDATIONS \(.liquidations)" else "" end)"' <<<"$row"

@@ -4,7 +4,7 @@ TrendEmaAdxLS — TrendEmaAdx for USDT-M futures: the same long rules plus their
 Short entry: fast EMA crosses below slow EMA, ADX shows a trend, price below the 4h EMA-200.
 Short exit: fast EMA crosses back above slow EMA; plus the shared stop-loss / ROI / trailing
 (Freqtrade applies them to shorts by profit, so -5 % stop = price +5 % against the short).
-Leverage is always 1 (owner's decision 2026-12-14). Futures only: run with config.futures.json.
+Leverage 1 by default (owner's decision 2026-12-14); backtests can test more with LEVERAGE=<x>. Futures only: run with config.futures.json.
 """
 
 from datetime import datetime
@@ -42,4 +42,5 @@ class TrendEmaAdxLS(TrendEmaAdx):
         self, pair: str, current_time: datetime, current_rate: float, proposed_leverage: float,
         max_leverage: float, entry_tag: str | None, side: str, **kwargs,
     ) -> float:
-        return 1.0
+        # Default 1 (owner rule). Backtests may raise it with LEVERAGE=<x> (config key project_leverage).
+        return min(float(self.config.get("project_leverage", 1.0)), max_leverage)
