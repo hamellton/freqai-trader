@@ -54,7 +54,14 @@ compose run --rm --no-deps backtester backtesting \
   "${configs[@]}" --strategy "$strategy" --timerange "$timerange" \
   --fee "$FEE" ${DETAIL:+--timeframe-detail "$DETAIL"} --enable-protections \
   --breakdown week month --cache none --export trades --backtest-directory "/freqtrade/$rundir" --notes "${NOTES:-$period}" "$@" \
-  2>&1 | grep -vE "environment_vars|Key parts| INFO - " | sed -n '/BACKTESTING REPORT/,$p'
+  > "$rundir/freqtrade.log" 2>&1
+grep -vE "environment_vars|Key parts| INFO - " "$rundir/freqtrade.log" | sed -n '/BACKTESTING REPORT/,$p'
+if [ ! -f "$rundir/.last_result.json" ]; then
+  echo "BACKTEST FAILED. Last errors from $rundir/freqtrade.log:"
+  grep -E "ERROR|Error|rror:" "$rundir/freqtrade.log" | tail -5
+  exit 1
+fi
+gzip -f "$rundir/freqtrade.log"
 
 # --- append to the registry ---
 latest="$(jq -r .latest_backtest "$rundir/.last_result.json")"

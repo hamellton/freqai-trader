@@ -123,3 +123,49 @@ class RegimeMomentumLS(RegimeMomentum):
         max_leverage: float, entry_tag: str | None, side: str, **kwargs,
     ) -> float:
         return min(float(self.config.get("project_leverage", 1.0)), max_leverage)
+
+
+class RegimeMomentumAtr(RegimeMomentum):
+    """Variant: instead of the fixed -15 % stop, a chandelier stop on daily ATR:
+    initial stop = entry - 3 x ATR(14d), then best price since entry - 3 x ATR (capped at -25 %)."""
+
+    stoploss = -0.25
+    use_custom_stoploss = True
+    atr_mult = 3.0
+
+    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+        dataframe = super().populate_indicators(dataframe, metadata)
+        dataframe["atr"] = ta.ATR(dataframe, timeperiod=14)
+        return dataframe
+
+    def custom_stoploss(self, pair, trade, current_time, current_rate, current_profit, after_fill, **kwargs):
+        from freqtrade.strategy import stoploss_from_absolute
+
+        df, _ = self.dp.get_analyzed_dataframe(pair, self.timeframe)
+        if df is None or df.empty or not df["atr"].iloc[-1] > 0:
+            return None
+        atr = float(df["atr"].iloc[-1])
+        if trade.is_short:
+            stop = min(trade.open_rate, trade.min_rate) + self.atr_mult * atr
+        else:
+            stop = max(trade.open_rate, trade.max_rate) - self.atr_mult * atr
+        return stoploss_from_absolute(stop, current_rate, is_short=trade.is_short, leverage=trade.leverage)
+
+
+class RegimeMomentumFast(RegimeMomentum):
+    """Variant: faster regime switch, BTC vs its 50-day SMA."""
+
+    regime_sma = 50
+
+
+class RegimeMomentumAtrFast(RegimeMomentumAtr):
+    """Variant: chandelier ATR stop + 50-day regime."""
+
+    regime_sma = 50
+
+
+class RegimeMomentumWide(RegimeMomentum):
+    """Variant: more diversification, hold the top 5 (exit when out of the top 7)."""
+
+    top_n = 5
+    keep_n = 7
